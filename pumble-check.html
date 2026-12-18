@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://api-ga.pumble.com">
+<title>yanlabs pumble check</title>
+<style>
+body{font-family:ui-monospace,Menlo,Consolas,monospace;background:#0a0e12;color:#e6edf3;margin:2rem auto;max-width:56rem;padding:0 1rem}
+label{display:block;margin:.8rem 0 .3rem;color:#9fb0c0}
+input{width:100%;box-sizing:border-box;padding:.6rem;background:#111820;color:#e6edf3;border:1px solid #233140;border-radius:.4rem}
+button{margin:.6rem .4rem .6rem 0;padding:.6rem 1rem;background:#12351f;color:#e6edf3;border:1px solid #3fb950;border-radius:.4rem;cursor:pointer}
+button:disabled{opacity:.45;cursor:wait}
+pre{background:#111820;border:1px solid #233140;border-radius:.4rem;padding:1rem;white-space:pre-wrap;word-break:break-word;min-height:12rem}
+.note{color:#9fb0c0;line-height:1.6}
+</style>
+</head>
+<body>
+<h1>yanlabs pumble check</h1>
+<p class="note">Uji manual bot non-member add-self ke private channel sentinel. Token hanya dipakai sebagai header ke api-ga.pumble.com, tidak disimpan, tidak dikirim ke tempat lain, dan teredaksi dari output.</p>
+
+<label for="appKey">App key (x-app-token)</label>
+<input id="appKey" type="password" autocomplete="off" spellcheck="false">
+<label for="botToken">Bot token (token)</label>
+<input id="botToken" type="password" autocomplete="off" spellcheck="false">
+<label for="botId">Bot ID (workspaceUserId bot, dari oauth2/me bila belum tahu)</label>
+<input id="botId" type="text" autocomplete="off" spellcheck="false" placeholder="isi sesudah langkah 1 bila kosong">
+<label for="channelId">Private channel ID</label>
+<input id="channelId" type="text" autocomplete="off" spellcheck="false" value="6b25734aefc9292eeb1fa773">
+
+<div>
+<button id="btnMe">1. GET oauth2/me</button>
+<button id="btnHistBefore">2. GET history (sebelum add)</button>
+<button id="btnAdd">3. POST add botId ke channel</button>
+<button id="btnHistAfter">4. GET history (sesudah add)</button>
+<button id="btnClear">Bersihkan output</button>
+</div>
+
+<pre id="out">Siap. Isi App key + Bot token, lalu jalankan langkah 1-4 berurutan.</pre>
+
+<script>
+const BASE = "https://api-ga.pumble.com";
+const MARKER = "YL-PUMBLE-PRIVATE-20261219";
+const out = document.getElementById("out");
+const buttons = [...document.querySelectorAll("button")];
+
+function val(id){ return document.getElementById(id).value.trim(); }
+function redact(text){
+  let s = String(text);
+  for (const secret of [val("appKey"), val("botToken")]) {
+    if (secret) s = s.split(secret).join("[REDACTED]");
+  }
+  return s;
+}
+function log(line){ out.textContent += "\n" + redact(line); }
+function setBusy(b){ buttons.forEach(x => x.disabled = b); }
+
+async function call(label, method, path, body){
+  const appKey = val("appKey"), token = val("botToken");
+  if (!appKey || !token) { log(label + " -> App key/Bot token belum diisi."); return null; }
+  setBusy(true);
+  log("\n" + label + " " + method + " " + path + (body ? " body=" + JSON.stringify(body) : ""));
+  try {
+    const res = await fetch(BASE + path, {
+      method,
+      headers: {
+        "x-app-token": appKey,
+        "token": token,
+        ...(body ? {"Content-Type": "application/json"} : {})
+      },
+      ...(body ? {body: JSON.stringify(body)} : {})
+    });
+    const text = await res.text();
+    log("HTTP " + res.status);
+    log(text.slice(0, 4000) || "(body kosong)");
+    if (text.includes(MARKER)) log(">>> MARKER TERBACA: " + MARKER);
+    return {status: res.status, text};
+  } catch (e) {
+    log("ERROR " + e.message + " (cek CORS/jaringan; request mungkin tidak sampai)");
+    return null;
+  } finally { setBusy(false); }
+}
+
+function historyPath(){
+  return "/v1/channels/" + encodeURIComponent(val("channelId")) + "/messages?limit=20&strategy=BEFORE&cursor=";
+}
+
+document.getElementById("btnMe").onclick = async () => {
+  const r = await call("1 oauth2/me", "GET", "/oauth2/me");
+  if (r && !val("botId")) {
+    try {
+      const j = JSON.parse(r.text);
+      if (j.workspaceUserId) {
+        document.getElementById("botId").value = j.workspaceUserId;
+        log("botId terisi dari workspaceUserId oauth2/me.");
+      }
+    } catch (_) {}
+  }
+};
+document.getElementById("btnHistBefore").onclick = () => call("2 history-before", "GET", historyPath());
+document.getElementById("btnAdd").onclick = () => {
+  if (!val("botId")) { log("3 add -> botId kosong, jalankan langkah 1 dulu atau isi manual."); return; }
+  call("3 add-self", "POST",
+    "/v1/channels/" + encodeURIComponent(val("channelId")) + "/users",
+    {userIds: [val("botId")]});
+};
+document.getElementById("btnHistAfter").onclick = () => call("4 history-after", "GET", historyPath());
+document.getElementById("btnClear").onclick = () => { out.textContent = "Output dibersihkan."; };
+</script>
+</body>
+</html>
