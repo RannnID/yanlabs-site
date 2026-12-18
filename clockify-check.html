@@ -130,8 +130,7 @@ document.getElementById("btnBulk").onclick = () => {
   if (!needUser("3 bulk")) return;
   call("3 bulk-noop", API, "PUT",
     "/workspaces/" + ws() + "/users/memberships/bulk",
-    {userFilter: {contains: "CONTAINS_ONLY", ids: [val("userId")], statuses: ["ACTIVE"]},
-     name: "yanlabs-sentinel", status: "ACTIVE", isLimited: false});
+    {userFilter: {contains: "CONTAINS_ONLY", ids: [val("userId")], statuses: ["ACTIVE"], name: "yanlabs-sentinel"}, status: "ACTIVE", isLimited: false});
 };
 
 document.getElementById("btnProject").onclick = () => {
