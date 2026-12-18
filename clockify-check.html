@@ -121,7 +121,6 @@ document.getElementById("btnRoles").onclick = async () => {
 
 document.getElementById("btnGrant").onclick = () => {
   if (!needUser("2 self-grant")) return;
-  if (!confirm("POST manager self-grant WORKSPACE_ADMIN untuk diri sendiri?")) return;
   call("2 self-grant", API, "POST",
     "/v1/workspaces/" + ws() + "/users/" + self() + "/roles",
     {entityId: val("userId"), role: "WORKSPACE_ADMIN"});
@@ -129,7 +128,6 @@ document.getElementById("btnGrant").onclick = () => {
 
 document.getElementById("btnBulk").onclick = () => {
   if (!needUser("3 bulk")) return;
-  if (!confirm("PUT bulk membership no-op (diri, ACTIVE, isLimited=false)?")) return;
   call("3 bulk-noop", API, "PUT",
     "/workspaces/" + ws() + "/users/memberships/bulk",
     {userFilter: {contains: "CONTAINS_ONLY", ids: [val("userId")], statuses: ["ACTIVE"]},
@@ -138,7 +136,6 @@ document.getElementById("btnBulk").onclick = () => {
 
 document.getElementById("btnProject").onclick = () => {
   if (!needUser("4 project-membership")) return;
-  if (!confirm("POST tambah diri ke private project sentinel?")) return;
   call("4 project-membership", API, "POST",
     "/v1/workspaces/" + ws() + "/projects/" + encodeURIComponent(val("projectId")) + "/memberships",
     {userIds: [val("userId")]});
@@ -146,7 +143,6 @@ document.getElementById("btnProject").onclick = () => {
 
 function reportPut(label, extra){
   if (!val("reportName")) { log(label + " -> nama report kosong; PUT wajib name persis, isi dulu dari owner."); return; }
-  if (!confirm(label + " shared report sentinel?")) return;
   call(label, REPORTS, "PUT",
     "/v1/workspaces/" + ws() + "/shared-reports/" + encodeURIComponent(val("reportId")),
     Object.assign({name: val("reportName")}, extra));
