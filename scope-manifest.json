@@ -1,0 +1,1 @@
+{"baseUrl":"https://yanlabs.loc.cc","components":[{"accessLevel":"ADMINS","label":"Scope check","path":"/scope-check.html","type":"sidebar"}],"description":"Security test add-on","key":"yanlabs-scope-check","minimalSubscriptionPlan":"FREE","name":"yanlabs-scope-check","schemaVersion":"1.5.1","scopes":["TAG_READ"]}
