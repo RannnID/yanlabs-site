@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>yanlabs scope check</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:24px;line-height:1.5}
+pre{background:#111;color:#eee;padding:16px;white-space:pre-wrap;word-break:break-word}
+button{padding:10px 16px;font-size:16px}
+</style>
+</head>
+<body>
+<h1>yanlabs scope check</h1>
+<p>Manual test on the researcher's own workspace only. The add-on token is read from the
+component URL, used only in the requests below, never displayed, stored, or sent anywhere else.
+Only HTTP status codes and counts are shown.</p>
+<button id="run">Run scope check</button>
+<pre id="out">Not run yet.</pre>
+<script>
+const out = document.getElementById('out');
+function log(line){ out.textContent += '\n' + line; }
+function claims(token){
+  const part = token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');
+  return JSON.parse(atob(part + '='.repeat((4 - part.length % 4) % 4)));
+}
+async function call(label, method, url, token, body){
+  try{
+    const res = await fetch(url, {
+      method,
+      headers: {'X-Addon-Token': token, 'Content-Type': 'application/json'},
+      body: body ? JSON.stringify(body) : undefined
+    });
+    let detail = '';
+    try{
+      const data = await res.json();
+      if (Array.isArray(data)) detail = 'count=' + data.length;
+      else if (data && data.id) detail = 'created id present';
+      else if (data && (data.message || data.code)) detail = 'code=' + (data.code ?? '') + ' message=' + (data.message ?? '');
+    }catch(e){}
+    log(label + ' -> HTTP ' + res.status + (detail ? ' ' + detail : ''));
+    return res.status;
+  }catch(e){
+    log(label + ' -> fetch error: ' + e.message);
+    return 0;
+  }
+}
+document.getElementById('run').addEventListener('click', async () => {
+  out.textContent = 'Running ' + new Date().toISOString();
+  const token = new URLSearchParams(location.search).get('auth_token');
+  if(!token){ log('No auth_token in URL. Open this page as the add-on sidebar component inside Clockify.'); return; }
+  let c;
+  try{ c = claims(token); }catch(e){ log('Token claims unreadable: ' + e.message); return; }
+  const backend = (c.backendUrl || 'https://api.clockify.me/api').replace(/\/$/,'');
+  const ws = c.workspaceId;
+  log('workspaceId=' + ws + ' role=' + (c.workspaceRole || '?') + ' backend=' + backend);
+  await call('TAG_READ  GET tags', 'GET', backend + '/v1/workspaces/' + ws + '/tags', token);
+  await call('USER_READ GET users', 'GET', backend + '/v1/workspaces/' + ws + '/users', token);
+  const name = 'yl-scope-check-' + Date.now();
+  await call('TAG_WRITE POST tag ' + name, 'POST', backend + '/v1/workspaces/' + ws + '/tags', token, {name});
+  log('Done. Screenshot this whole panel as evidence.');
+});
+</script>
+</body>
+</html>
