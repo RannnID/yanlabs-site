@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>yanlabs account simple-request check</title>
+<style>body{font-family:ui-monospace,monospace;background:#0a0e12;color:#e6edf3;margin:2rem auto;max-width:52rem;padding:0 1rem}button{margin:.6rem .4rem;padding:.6rem 1rem;background:#3a2a10;color:#e6edf3;border:1px solid #d29922;border-radius:.4rem}pre{background:#111820;padding:1rem;white-space:pre-wrap}</style>
+</head><body>
+<h1>yanlabs account simple-request check</h1>
+<p>Prasyarat: browser yang sama sudah login account.cake.com sebagai sentinel1 Member.
+Cross-origin fetch JSON lama mati di preflight 403 Invalid CORS. Halaman ini mengirim
+SIMPLE request (tanpa preflight): fetch mode=no-cors, credentials=include,
+Content-Type text/plain, body "{}". Response opaque (status tidak terbaca) —
+penentu adalah verifikasi sesudahnya dari sesi owner/sentinel1 di UI account:
+undangan sentinel2 berubah / sentinel1 role naik = lolos; tidak berubah = gugur
+(cookie SameSite / Origin filter / email binding bekerja). Satu klik = satu request.</p>
+<button id="inv">1. POST invitations accept wrong-email (simple, opaque)</button>
+<button id="own">2. PATCH ownership ke diri sendiri (simple, opaque, gated)</button>
+<pre id="out">Siap. Klik 1 sekali, lalu verifikasi UI. Tombol 2 hanya atas perintah parent sesudah hasil 1 dicatat.</pre>
+<script>
+const WS="6b2541fbc9acb248f21cd9af", ORG="6b2541fbc9acb248f21cd9ac", SELF="6b254315c9acb248f21cda16";
+const out=document.getElementById("out");
+async function simple(label,method,url,body){
+  out.textContent+="\n"+label+" "+method+" "+url+" body="+body;
+  try{
+    const r=await fetch(url,{method,mode:"no-cors",credentials:"include",
+      headers:{"Content-Type":"text/plain"},body});
+    out.textContent+="\nterkirim, response type="+r.type+" status="+r.status+" (opaque = tidak terbaca, verifikasi UI sekarang)";
+  }catch(e){out.textContent+="\nERROR "+e.message;}
+}
+document.getElementById("inv").onclick=()=>simple("invitation","POST",
+  "https://account.cake.com/api/invitations/"+WS,"{}");
+document.getElementById("own").onclick=()=>simple("ownership","PATCH",
+  "https://account.cake.com/api/organizations/"+ORG+"/ownership",
+  JSON.stringify({userId:SELF}));
+</script></body></html>
