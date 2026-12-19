@@ -33,6 +33,10 @@ pre{background:#111820;border:1px solid #233140;border-radius:.4rem;padding:1rem
 <label for="reportName">Nama shared report persis (wajib di body PUT; isi dari owner sebelum langkah 5)</label>
 <input id="reportName" type="text" autocomplete="off" spellcheck="false" placeholder="nama report sentinel">
 
+<label for="approvalId">Approval request ID sendiri (terisi dari langkah 6 bila cocok userId)</label>
+<input id="approvalId" type="text" autocomplete="off" spellcheck="false" placeholder="approvalRequestId sentinel1">
+<label for="invoiceId">Invoice ID owner/own (terisi dari langkah 9 item pertama; kosong = dummy untuk PATCH)</label>
+<input id="invoiceId" type="text" autocomplete="off" spellcheck="false" placeholder="invoiceId YL-SENTINEL-001">
 <div>
 <button id="btnUser">1a. GET /v1/user (baseline identitas)</button>
 <button id="btnRoles">1b. GET users?include-roles + roles/granted-permissions diri</button>
@@ -41,6 +45,12 @@ pre{background:#111820;border:1px solid #233140;border-radius:.4rem;padding:1rem
 <button id="btnProject" class="write">4. POST private project membership diri</button>
 <button id="btnReportPublic" class="write">5a. PUT shared report isPublic=true</button>
 <button id="btnReportVisible" class="write">5b. PUT shared report visibleToUsers=[diri]</button>
+<button id="btnApprovalList">6. GET approval-requests PENDING</button>
+<button id="btnApprovalApprove" class="write">7. PATCH approve approval sendiri</button>
+<button id="btnApprovalBulk" class="write">8. PATCH bulk approve sendiri</button>
+<button id="btnInvoiceList">9. GET invoices + POST invoices/info</button>
+<button id="btnInvoicePaid" class="write">10. PATCH invoice status PAID</button>
+<button id="btnInvoiceImport" class="write">11. POST import private project ke invoice</button>
 <button id="btnClear">Bersihkan output</button>
 </div>
 
@@ -153,6 +163,63 @@ document.getElementById("btnReportVisible").onclick = () => {
   reportPut("5b report-visibleToUsers", {isPublic: false, visibleToUsers: [val("userId")]});
 };
 
+document.getElementById("btnApprovalList").onclick = async () => {
+  const r = await call("6 approval-list", API, "GET",
+    "/v1/workspaces/" + ws() + "/approval-requests?status=PENDING&page=1&page-size=50");
+  if (r && r.status === 200 && !val("approvalId")) {
+    try {
+      const arr = JSON.parse(r.text);
+      const mine = (Array.isArray(arr) ? arr : []).find(x =>
+        x.userId === val("userId") || x.user?.id === val("userId"));
+      const id = mine?.id || mine?.approvalRequestId;
+      if (id) { document.getElementById("approvalId").value = id; log("approvalId sendiri terisi dari list."); }
+      else log("approvalId sendiri tidak ditemukan di list; isi manual dari setup owner/sentinel.");
+    } catch (_) {}
+  }
+};
+document.getElementById("btnApprovalApprove").onclick = () => {
+  if (!val("approvalId")) { log("7 approve -> approvalId kosong, jalankan 6 / isi manual."); return; }
+  call("7 self-approve", API, "PATCH",
+    "/v1/workspaces/" + ws() + "/approval-requests/" + encodeURIComponent(val("approvalId")),
+    {state: "APPROVED", note: "yl-sentinel-self-approve"});
+};
+document.getElementById("btnApprovalBulk").onclick = () => {
+  if (!val("approvalId")) { log("8 bulk-approve -> approvalId kosong."); return; }
+  call("8 bulk-self-approve", API, "PATCH",
+    "/workspaces/" + ws() + "/approval-requests/bulk",
+    {approvalRequestIds: [val("approvalId")], state: "APPROVED", type: "TIMESHEET"});
+};
+document.getElementById("btnInvoiceList").onclick = async () => {
+  const r = await call("9 invoice-list", API, "GET",
+    "/v1/workspaces/" + ws() + "/invoices?page=1&page-size=50");
+  await call("9 invoice-info", API, "POST",
+    "/v1/workspaces/" + ws() + "/invoices/info", {});
+  if (r && r.status === 200 && !val("invoiceId")) {
+    try {
+      const j = JSON.parse(r.text);
+      const arr = j.invoices || j.items || j.data || (Array.isArray(j) ? j : []);
+      if (arr[0]?.id) { document.getElementById("invoiceId").value = arr[0].id; log("invoiceId terisi dari list item pertama."); }
+    } catch (_) {}
+  }
+};
+function invoiceTarget(){ return val("invoiceId") || "000000000000000000000001"; }
+document.getElementById("btnInvoicePaid").onclick = () => {
+  if (!val("invoiceId")) log("10 invoice-paid -> invoiceId kosong, memakai dummy ID (oracle gate saja).");
+  call("10 invoice-paid", API, "PATCH",
+    "/v1/workspaces/" + ws() + "/invoices/" + encodeURIComponent(invoiceTarget()) + "/status",
+    {invoiceStatus: "PAID"});
+};
+document.getElementById("btnInvoiceImport").onclick = () => {
+  if (!val("invoiceId")) { log("11 import -> invoiceId kosong, jalankan 9 / isi manual."); return; }
+  call("11 import-private", API, "POST",
+    "/v1/workspaces/" + ws() + "/invoices/" + encodeURIComponent(val("invoiceId")) + "/items/import",
+    {from: "2026-12-01T00:00:00Z", to: "2026-12-20T00:00:00Z",
+     importExpenses: true, timeEntryGroupType: "DETAILED",
+     timeEntryFieldsForDetailedGroup: ["PROJECT","DESCRIPTION","USER","DATE"],
+     expensesGroupType: "DETAILED",
+     expenseFieldsForDetailedGroup: ["PROJECT","NOTE","USER","DATE"],
+     projectFilter: {contains: "CONTAINS_ONLY", ids: [val("projectId")], status: "ACTIVE"}});
+};
 document.getElementById("btnClear").onclick = () => { out.textContent = "Output dibersihkan."; };
 </script>
 </body>
