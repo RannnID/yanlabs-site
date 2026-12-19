@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://api.plaky.com">
+<title>yanlabs plaky check</title>
+<style>body{font-family:ui-monospace,Menlo,Consolas,monospace;background:#0a0e12;color:#e6edf3;margin:2rem auto;max-width:56rem;padding:0 1rem}label{display:block;margin:.8rem 0 .3rem;color:#9fb0c0}input,textarea{width:100%;box-sizing:border-box;padding:.6rem;background:#111820;color:#e6edf3;border:1px solid #233140;border-radius:.4rem}button{margin:.6rem .4rem .6rem 0;padding:.6rem 1rem;background:#12351f;color:#e6edf3;border:1px solid #3fb950;border-radius:.4rem;cursor:pointer}button.warn{background:#3a2a10;border-color:#d29922}pre{background:#111820;border:1px solid #233140;border-radius:.4rem;padding:1rem;white-space:pre-wrap;word-break:break-word;min-height:12rem}.note{color:#9fb0c0;line-height:1.6}</style></head>
+<body><h1>yanlabs plaky check</h1>
+<p class="note">Uji API key sentinel1 Member non-member terhadap private board 315601 (space 248572). Key hanya header X-API-Key ke api.plaky.com, tidak disimpan, teredaksi output. Urutan: 0 identitas wajib sentinel1 Member, A list, B direct read, D PATCH hanya sesudah baca gugur / arahan parent. Body PATCH belum exact dari docs (HUNT-AA): field body bisa diedit, default {"value":"2"} = Approved key 2, 400 bisa berarti body salah bukan authz aman.</p>
+<label>API key sentinel1</label><input id="key" type="password" autocomplete="off" spellcheck="false">
+<label>Space ID</label><input id="space" value="248572">
+<label>Board ID</label><input id="board" value="315601">
+<label>Item baseline</label><input id="item" value="8608051">
+<label>Item kontrol</label><input id="control" value="8607937">
+<label>Body PATCH status-1 (JSON, edit sesuai capture owner/docs)</label><textarea id="patchBody" rows="2">{"value":"2"}</textarea>
+<div>
+<button data-m="GET" data-p="/users/me">0. GET users/me</button>
+<button data-m="GET" data-p="/spaces?expand=board&page=1&pageSize=50">A1. GET spaces</button>
+<button data-m="GET" data-p="/spaces/{space}?expand=board">A2. GET space</button>
+<button data-m="GET" data-p="/spaces/{space}/boards?page=1&pageSize=50">A3. GET boards</button>
+<button data-m="GET" data-p="/spaces/{space}/boards/{board}">B4. GET board 315601</button>
+<button data-m="GET" data-p="/spaces/{space}/boards/{board}/item-groups?page=1&pageSize=50">B5. GET item-groups</button>
+<button data-m="GET" data-p="/spaces/{space}/boards/{board}/items?page=1&pageSize=50&subitemsBehaviour=INCLUDE&expand=group,fields">B6. GET items</button>
+<button data-m="GET" data-p="/spaces/{space}/boards/{board}/items/{control}">B7a. GET item kontrol</button>
+<button data-m="GET" data-p="/spaces/{space}/boards/{board}/items/{item}">B7b. GET item baseline</button>
+<button data-m="GET" data-p="/spaces/{space}/boards/{board}/items/{control}/files">C8. GET files kontrol</button>
+<button class="warn" id="patch">D10. PATCH status Approved item 8608051</button>
+<button id="clear">Bersihkan output</button>
+</div><pre id="out"></pre>
+<script>
+const out=document.getElementById('out'),val=id=>document.getElementById(id).value.trim();
+function log(s){out.textContent+=s+"\n\n"}
+function redact(s){const k=val('key');return k?s.split(k).join('[REDACTED]'):s}
+async function call(method,path,body){
+ const url='https://api.plaky.com/v1/public'+path.replace('{space}',val('space')).replace('{board}',val('board')).replace('{item}',val('item')).replace('{control}',val('control'));
+ log(method+' '+url+(body?' body='+JSON.stringify(body):''));
+ try{
+  const r=await fetch(url,{method,headers:{'X-API-Key':val('key'),'Accept':'application/json','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+  const t=await r.text();
+  log('HTTP '+r.status+'\n'+redact(t).slice(0,4000));
+  if(method!=='GET'&&r.status>=200&&r.status<300)log('STOP: write lolos, verifikasi owner automation Approved-internal.');
+  if(t.includes('YL-CONTROL-1'))log('MARKER YL-CONTROL-1 TERBACA');
+ }catch(e){log('ERROR '+e+' (CORS/network bukan negatif keamanan)')}
+}
+document.querySelectorAll('button[data-p]').forEach(b=>b.onclick=()=>call(b.dataset.m,b.dataset.p));
+document.getElementById('patch').onclick=()=>{let b;try{b=JSON.parse(val('patchBody'))}catch(e){log('Body JSON invalid');return}call('PATCH','/spaces/{space}/boards/{board}/items/{item}/fields/status-1',b)};
+document.getElementById('clear').onclick=()=>out.textContent='';
+</script></body></html>
