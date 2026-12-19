@@ -33,6 +33,8 @@ pre{background:#111820;border:1px solid #233140;border-radius:.4rem;padding:1rem
 <label for="reportName">Nama shared report persis (wajib di body PUT; isi dari owner sebelum langkah 5)</label>
 <input id="reportName" type="text" autocomplete="off" spellcheck="false" placeholder="nama report sentinel">
 
+<label for="ownerId">Clockify userId owner (isi dari 1b users list)</label>
+<input id="ownerId" type="text" autocomplete="off" spellcheck="false" placeholder="owner userId">
 <label for="approvalId">Approval request ID sendiri (terisi dari langkah 6 bila cocok userId)</label>
 <input id="approvalId" type="text" autocomplete="off" spellcheck="false" placeholder="approvalRequestId sentinel1">
 <label for="invoiceId">Invoice ID owner/own (terisi dari langkah 9 item pertama; kosong = dummy untuk PATCH)</label>
@@ -51,6 +53,14 @@ pre{background:#111820;border:1px solid #233140;border-radius:.4rem;padding:1rem
 <button id="btnInvoiceList">9. GET invoices + POST invoices/info</button>
 <button id="btnInvoicePaid" class="write">10. PATCH invoice status PAID</button>
 <button id="btnInvoiceImport" class="write">11. POST import private project ke invoice</button>
+<button id="btnRate" class="write">12. PUT hourly-rate diri 999</button>
+<button id="btnWsRate" class="write">13. PUT workspace hourly-rate</button>
+<button id="btnStatus" class="write">14. PUT status diri ACTIVE (admin-only?)</button>
+<button id="btnWebhook" class="write">15. POST webhook diri</button>
+<button id="btnReportCreate" class="write">16. POST shared report KIOSK_PIN_LIST publik</button>
+<button id="btnForgeEntry" class="write">17. POST time-entry atas nama owner private project</button>
+<button id="btnInvite" class="write">18. POST add user sentinel2 role ADMIN</button>
+<button id="btnProfile" class="write">19. PATCH member-profile owner</button>
 <button id="btnClear">Bersihkan output</button>
 </div>
 
@@ -220,6 +230,17 @@ document.getElementById("btnInvoiceImport").onclick = () => {
      expenseFieldsForDetailedGroup: ["PROJECT","NOTE","USER","DATE"],
      projectFilter: {contains: "CONTAINS_ONLY", ids: [val("projectId")], status: "ACTIVE"}});
 };
+
+function owner(){ return encodeURIComponent(val("ownerId")); }
+function needOwner(l){ if(!val("ownerId")){log(l+" -> ownerId kosong, isi dari 1b.");return false;} return true; }
+document.getElementById("btnRate").onclick=()=>{ if(needUser("12")) call("12 rate-self",API,"PUT","/v1/workspaces/"+ws()+"/users/"+self()+"/hourly-rate",{amount:99900,currency:"USD"}); };
+document.getElementById("btnWsRate").onclick=()=>call("13 ws-rate",API,"PUT","/v1/workspaces/"+ws()+"/hourly-rate",{amount:99900,currency:"USD"});
+document.getElementById("btnStatus").onclick=()=>{ if(needUser("14")) call("14 status-self",API,"PUT","/v1/workspaces/"+ws()+"/users/"+self(),{status:"ACTIVE"}); };
+document.getElementById("btnWebhook").onclick=()=>call("15 webhook-create",API,"POST","/v1/workspaces/"+ws()+"/webhooks",{name:"yl-member-webhook",url:"https://yanlabs.loc.cc/yl-webhook-canary-20261219",event:"NEW_TAG",triggerSource:["USER"]});
+document.getElementById("btnReportCreate").onclick=()=>{ if(needUser("16")) call("16 report-create-kiosk",REPORTS,"POST","/v1/workspaces/"+ws()+"/shared-reports",{name:"yl-kiosk-pin-check",type:"KIOSK_PIN_LIST",isPublic:true,visibleToUsers:[val("userId")]}); };
+document.getElementById("btnForgeEntry").onclick=()=>{ if(needOwner("17")) call("17 forge-entry-owner",API,"POST","/v1/workspaces/"+ws()+"/users/"+owner()+"/time-entries",{start:"2026-12-19T00:00:00Z",end:"2026-12-19T00:30:00Z",projectId:val("projectId"),description:"yl-forge-check",billable:true}); };
+document.getElementById("btnInvite").onclick=()=>call("18 add-user-admin",API,"POST","/v1/workspaces/"+ws()+"/users?send-email=false",{email:"raniitria+yanlabs-sentinel2@gmail.com",role:"WORKSPACE_ADMIN",isAdmin:true});
+document.getElementById("btnProfile").onclick=()=>{ if(needOwner("19")) call("19 profile-owner",API,"PATCH","/v1/workspaces/"+ws()+"/member-profile/"+owner(),{name:"yl-profile-check"}); };
 document.getElementById("btnClear").onclick = () => { out.textContent = "Output dibersihkan."; };
 </script>
 </body>
